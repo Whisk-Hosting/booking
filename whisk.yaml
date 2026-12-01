@@ -2,6 +2,9 @@ whisk: 1
 name: booking
 
 routes:
+  # Pages are never shown inside another site's frame, files keep their declared type, and other
+  # sites only see this app's origin as the referrer.
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
   # The booking pages, a customer's own booking link, calendar feeds and the API are open to
   # anyone. The schedule, services, team and settings need a signed-in person from the business's
   # team. /api/v1 checks its own keys, and each feed its own token.

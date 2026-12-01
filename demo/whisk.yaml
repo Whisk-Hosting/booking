@@ -4,6 +4,9 @@ whisk: 1
 name: booking
 
 routes:
+  # Pages are never shown inside another site's frame, files keep their declared type, and other
+  # sites only see this app's origin as the referrer.
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
   # /api/** is open and not challenged, so scripts can call it; it still needs a key, which the
   # guest can make in Settings.
   public: ["/", "/health", "/book/**", "/b/**", "/feeds/**", "/assets/**", "/api/**", "/demo/**", "/schedule", "/schedule/**", "/services", "/services/**", "/team", "/team/**", "/settings", "/settings/**"]
