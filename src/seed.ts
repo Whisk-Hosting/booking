@@ -1,6 +1,3 @@
-// The sample business every fresh install starts with, so the booking page is never empty: a
-// small physical therapy clinic with three people, four services and two weeks of bookings around
-// today. The demo resets to the same data every night. Change it all from the staff side.
 import { randomBytes } from "node:crypto";
 import type { Sql } from "./db.js";
 import { addDays, instantOf, localDate, weekdayOf } from "./time.js";
@@ -22,7 +19,6 @@ const SERVICES = [
 
 const CUSTOMERS = ["Jack Wilson", "Olivia Brown", "James Carter", "Charlotte Smith", "Liam Taylor", "Ava Martin", "Noah Williams", "Ruby Anderson", "Michael Torres", "Grace Lee", "Leo Thompson", "Amelia White", "Emily Brooks", "Zoe Clark", "Oscar Hall"];
 
-// Bookings as (day from today, person, service, minutes past midnight).
 const PLAN: [number, number, number, number][] = [
   [-1, 0, 0, 9 * 60], [-1, 1, 1, 10 * 60], [-1, 2, 2, 14 * 60],
   [0, 0, 1, 9 * 60], [0, 0, 0, 10 * 60 + 30], [0, 1, 0, 11 * 60], [0, 1, 3, 15 * 60], [0, 2, 2, 13 * 60], [0, 0, 1, 15 * 60 + 30],
@@ -31,7 +27,6 @@ const PLAN: [number, number, number, number][] = [
   [4, 1, 1, 10 * 60], [6, 0, 0, 9 * 60 + 30], [7, 2, 2, 12 * 60], [8, 1, 0, 13 * 60], [9, 0, 1, 14 * 60],
 ];
 
-// Adds the sample business when there are no services yet. Answers whether it did.
 export const seed = async (db: Sql, now = Date.now()): Promise<boolean> => {
   const [{ n }] = await db<{ n: number }[]>`select count(*)::int as n from services`;
   if (n > 0) return false;
@@ -53,11 +48,9 @@ export const seed = async (db: Sql, now = Date.now()): Promise<boolean> => {
   );
   await db`insert into service_staff ${db(SERVICES.flatMap((s, i) => s.staff.map((p) => ({ service_id: serviceIds[i], staff_id: staffIds[p] }))))}`;
 
-  // Mia is away for a long weekend next week.
   const away = addDays(localDate(now, tz), 10);
   await db`insert into time_off (staff_id, starts_at, ends_at, note) values (${staffIds[2]}, ${new Date(instantOf(away, 0, tz))}, ${new Date(instantOf(addDays(away, 3), 0, tz))}, 'Long weekend')`;
 
-  // Only bookings that fall inside that person's hours, so the sample makes sense on any day.
   const today = localDate(now, tz);
   const rows = PLAN.flatMap(([day, p, s, minute], i) => {
     const date = addDays(today, day);

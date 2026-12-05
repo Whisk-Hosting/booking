@@ -1,4 +1,3 @@
-// The staff side: the schedule, one booking, services, the team and settings. Views.
 import { html, raw } from "hono/html";
 import { WEEK, WEEKDAY_NAMES, money, type BookingView, type Service, type Settings, type Staff } from "../model.js";
 import type { Hours } from "../slots.js";
@@ -11,8 +10,6 @@ import { face } from "./public.js";
 const sel = (on: boolean) => (on ? raw(" selected") : "");
 const chk = (on: boolean) => (on ? raw(" checked") : "");
 const cur = (on: boolean, v = "page") => (on ? raw(` aria-current="${v}"`) : "");
-
-// ---- Schedule ----
 
 export type ScheduleView = {
   s: Settings;
@@ -92,8 +89,6 @@ export const schedulePage = (v: ScheduleView) => html`<div class="wrap">
 
 const nextDate = (d: LocalDate) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-// ---- One booking ----
-
 export const bookingDetail = (s: Settings, b: BookingView, emails: readonly EmailRow[], mayChange: boolean, base: string, flash?: string) => html`<div class="wrap">
   <div class="page-head"><a class="crumbs" href="/schedule?date=${localDate(b.starts_at.getTime(), s.timezone)}">${icon.left}Schedule</a><h1>${b.customer_name}</h1></div>
   ${notice("good", flash)}
@@ -130,13 +125,10 @@ export const bookingDetail = (s: Settings, b: BookingView, emails: readonly Emai
 export const emailBadge = (e: Pick<EmailRow, "status" | "error">) =>
   e.status === "sent" ? html`<span class="badge good">Sent</span>` : e.status === "failed" ? html`<span class="badge bad" title="${e.error}">Failed</span>` : e.status === "demo" ? html`<span class="badge demo">Not sent</span>` : html`<span class="badge">Queued</span>`;
 
-// Choosing a service, then the picker, for a booking staff make for someone.
 export const chooseService = (s: Settings, services: readonly Service[]) => html`<div class="wrap">
   <div class="page-head"><a class="crumbs" href="/schedule">${icon.left}Schedule</a><h1>New booking</h1></div>
   <div class="service-list">${services.map((sv) => html`<a class="service-row" href="/schedule/new/${sv.slug}"><div><h2>${sv.name}</h2><div class="meta"><span>${icon.clock}${fmtDuration(sv.duration)}</span>${sv.price_cents !== null ? html`<span class="price">${money(sv.price_cents, s.currency)}</span>` : ""}</div></div><div class="go">${icon.right}</div></a>`)}</div>
 </div>`;
-
-// ---- Services ----
 
 export const servicesPage = (s: Settings, services: readonly Service[], people: readonly Staff[], flash?: string) => {
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -181,8 +173,6 @@ export const serviceForm = (s: Settings, sv: Partial<Service>, people: readonly 
   </form>
   ${sv.id ? html`<form method="post" action="/services/${sv.id}/delete" data-confirm="Delete ${sv.name}?" style="padding-bottom:80px"><button class="btn danger" type="submit">${icon.trash}Delete service</button></form>` : ""}
 </div>`;
-
-// ---- Team ----
 
 const hoursSummary = (hours: readonly Hours[]) => html`<div class="hours-summary">${WEEK.map((d) => {
   const day = hours.filter((h) => h.weekday === d);
@@ -256,8 +246,6 @@ export const personPage = (v: PersonView) => html`<div class="wrap">
   </div>
 </div>`;
 
-// ---- Settings ----
-
 const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "Europe/London", "Europe/Dublin", "Europe/Berlin", "Europe/Paris", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "Australia/Melbourne", "Australia/Brisbane", "Australia/Adelaide", "Australia/Perth", "Pacific/Auckland", "UTC"];
 const CURRENCIES = ["USD", "CAD", "EUR", "GBP", "AUD", "NZD", "SGD"];
 const durations: [number, string][] = [[0, "None"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"], [720, "12 hours"], [1440, "1 day"], [2880, "2 days"]];
@@ -307,9 +295,6 @@ export const settingsPage = (s: Settings, emails: readonly EmailRow[], demo: boo
   </section>
 </div>`;
 
-
-// API keys: other systems and AI agents use the JSON API at /api/v1 with one of these. A new key
-// shows once, on the page that made it; only its hash is kept.
 const apiKeysPanel = (s: Settings, { keys, base, newKey }: KeysView, demo: boolean) => html`<section class="panel" id="api" style="max-width:760px;margin-bottom:24px">
     <h3>API keys</h3>
     <p class="muted small" style="margin-top:0">For other systems and AI agents: they can do everything the staff side does through the JSON API at <code>${base}/api/v1</code>.${demo ? " In the demo, keys work on the sample data and are removed every night." : ""}</p>

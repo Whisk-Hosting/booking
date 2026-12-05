@@ -5,7 +5,6 @@ import { instantOf, fmtTime } from "../src/time.js";
 
 const NY = "America/New_York";
 const rules: Rules = { tz: NY, minNoticeMinutes: 0, windowDays: 60, stepMinutes: 30 };
-// Friday 9 October 2026, 7 am in New York.
 const now = instantOf("2026-10-09", 7 * 60, NY);
 const at = (date: string, hhmm: string) => instantOf(date, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)), NY);
 const times = (slots: { start: number }[]) => slots.map((s) => fmtTime(s.start, NY));

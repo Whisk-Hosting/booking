@@ -1,5 +1,3 @@
-// The Whisk conventions this app uses: identity from headers, JSON logs with the request id,
-// the Inngest client wired to the platform, the queue, and calls to the Whisk API as the app.
 import type { Context } from "hono";
 import { Inngest } from "inngest";
 import pino from "pino";
@@ -12,7 +10,6 @@ export const env = (name: string, fallback?: string): string => {
 
 export const log = pino({ level: process.env.LOG_LEVEL ?? "info", base: { app: process.env.WHISK_APP_NAME } });
 
-// Identity as delivered by the platform. Only the X-Whisk-* headers are trusted.
 export type Identity = {
   audience: "anonymous" | "team" | "customer" | "service";
   userId?: string;
@@ -46,11 +43,8 @@ export const inngest = new Inngest({
   logger: log,
 });
 
-// Where nothing runs functions: a preview, or a laptop without `whisk dev`. Work that would go
-// through the queue then runs straight away.
 export const noQueue = () => !process.env.WHISK_QUEUE_URL || (process.env.WHISK_ENV ?? "").startsWith("preview:");
 
-// enqueue sends an event through the platform queue with the service token, with a deadline.
 export const enqueue = async (name: string, data: unknown, dedupeKey?: string): Promise<void> => {
   const res = await fetch(env("WHISK_QUEUE_URL"), {
     method: "POST",
@@ -63,8 +57,6 @@ export const enqueue = async (name: string, data: unknown, dedupeKey?: string): 
 
 type ApiError = { code: string; message: string; fix?: string };
 
-// whiskApi calls the Whisk API as this app: the app's own API sits beside its queue URL
-// (…/v1/orgs/<org>/apps/<app>). The service token rotates daily, so it is read on every call.
 export const whiskApi = async <T>(path: string, body?: unknown): Promise<T> => {
   const res = await fetch(env("WHISK_QUEUE_URL").replace(/\/events$/, "") + path, {
     method: body === undefined ? "GET" : "POST",

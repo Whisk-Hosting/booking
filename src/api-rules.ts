@@ -1,13 +1,6 @@
-// The API's decisions: reading keys out of a request, reading and checking JSON bodies and query
-// values, and shaping rows as JSON. test/api.test.ts covers them. The routes in api.ts are the
-// imperative shell around these and the same store and booking functions the pages use. Field names
-// follow Calendly's API where it has one (start_time, end_time, invitee, status "active" or
-// "canceled").
 import { isEmail, KEY_PREFIX, readDetails, SERVICE_LIMITS, type BookingView, type Details, type Service, type Staff } from "./model.js";
 import type { Hours } from "./slots.js";
 import { fmtClock, isDate, parseClock, type LocalDate } from "./time.js";
-
-// ---- Errors ----
 
 export type Problem = { status: 400 | 401 | 403 | 404 | 409 | 422; code: string; message: string; fix: string };
 export type Result<T> = { ok: true; value: T } | { ok: false; problem: Problem };
@@ -16,10 +9,6 @@ const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 const no = (status: Problem["status"], code: string, message: string, fix: string): { ok: false; problem: Problem } => ({ ok: false, problem: { status, code, message, fix } });
 const invalid = (code: string, message: string, fix: string) => no(422, code, message, fix);
 
-// ---- Keys ----
-
-// The key a request carries: Authorization: Bearer <key>, Basic auth with the key as the user
-// name, X-Api-Key, or ?token=. The first one present wins.
 export const keyFrom = (header: (name: string) => string | undefined, token?: string): string => {
   const auth = (header("authorization") ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -28,14 +17,10 @@ export const keyFrom = (header: (name: string) => string | undefined, token?: st
   return (bearer ?? user ?? header("x-api-key") ?? token ?? "").trim();
 };
 
-// A key this app could have made: the prefix and 32 base64url characters.
 export const isKeyShape = (key: string) => new RegExp(`^${KEY_PREFIX}[A-Za-z0-9_-]{32}$`).test(key);
-
-// ---- Query values ----
 
 export type Page = { limit: number; offset: number };
 
-// ?limit= (1 to 200, 50 when absent) and ?offset= (0 or more).
 export const readPage = (limit: string | undefined, offset: string | undefined): Result<Page> => {
   const l = limit === undefined || limit === "" ? 50 : Number(limit);
   const o = offset === undefined || offset === "" ? 0 : Number(offset);
@@ -44,16 +29,13 @@ export const readPage = (limit: string | undefined, offset: string | undefined):
   return ok({ limit: l, offset: o });
 };
 
-// The page of rows a query fetched with one row extra, and the offset of the next page.
 export const pageOf = <T>(rows: readonly T[], p: Page) => ({ items: rows.slice(0, p.limit), next_offset: rows.length > p.limit ? p.offset + p.limit : null });
 
-// An instant: an ISO 8601 date and time with its zone, or milliseconds since 1970.
 export const readInstant = (v: unknown): number | undefined => {
   if (typeof v === "number") return Number.isSafeInteger(v) ? v : undefined;
   if (typeof v !== "string" || !v.trim()) return undefined;
   const s = v.trim();
   if (/^\d{10,15}$/.test(s)) return Number(s);
-  // A date alone or a time without a zone would mean different instants in different places.
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(s)) return undefined;
   const t = Date.parse(s);
   return Number.isNaN(t) ? undefined : t;
@@ -62,8 +44,6 @@ export const readInstant = (v: unknown): number | undefined => {
 const DAY = 86_400_000;
 export const MAX_WINDOW_DAYS = 31;
 
-// The span to look for free times in: start_time to end_time, a week from now by default, at
-// most 31 days.
 export const readWindow = (start: string | undefined, end: string | undefined, now: number): Result<{ start: number; end: number }> => {
   const a = start ? readInstant(start) : now;
   if (a === undefined) return no(400, "START_TIME_INVALID", "start_time is not a date and time.", "Send start_time like 2026-11-02T09:00:00Z.");
@@ -74,17 +54,13 @@ export const readWindow = (start: string | undefined, end: string | undefined, n
   return ok({ start: a, end: b });
 };
 
-// "active" or "canceled", as Calendly says; the app keeps "confirmed" and "cancelled".
 export const readStatus = (v: string | undefined): Result<BookingView["status"] | undefined> =>
   !v ? ok(undefined) : v === "active" ? ok("confirmed") : v === "canceled" || v === "cancelled" ? ok("cancelled") : no(400, "STATUS_INVALID", "status must be active or canceled.", "Send ?status=active, or leave it out.");
 
-// A positive whole-number id, or 0 when it isn't one.
 export const idOf = (v: unknown) => {
   const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v;
   return typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n < 2 ** 31 ? n : 0;
 };
-
-// ---- Bodies ----
 
 export type Body = Record<string, unknown>;
 
@@ -95,8 +71,6 @@ export type ServiceFields = { name: string; description: string; duration: numbe
 
 const inRange = (v: unknown, [lo, hi]: readonly [number, number]) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
-// A service from JSON. On an update, `base` is the service as it is and only the fields sent
-// change. Staff must be people who exist and are active.
 export const readService = (b: Body, base: ServiceFields | undefined, activeStaff: readonly number[]): Result<ServiceFields> => {
   const pick = <K extends keyof ServiceFields>(k: K, fallback: ServiceFields[K]) => (has(b, k) ? b[k] : (base?.[k] ?? fallback));
   const name = str(pick("name", ""));
@@ -119,8 +93,6 @@ export const readService = (b: Body, base: ServiceFields | undefined, activeStaf
   return ok({ name, description: description.trim(), duration: duration as number, buffer_after: buffer as number, price_cents: price as number | null, location: location.trim(), active, staff_ids: [...new Set(staff.map(idOf))] });
 };
 
-// Weekly hours as [{"weekday": 1, "start": "09:00", "end": "17:00"}]; weekday 0 is Sunday.
-// Several on one day make a split shift.
 export const readHours = (v: unknown): Result<Hours[]> => {
   if (!Array.isArray(v)) return invalid("HOURS_INVALID", "hours must be a list.", 'Send {"hours": [{"weekday": 1, "start": "09:00", "end": "17:00"}]}.');
   const rows = v.map((h) => {
@@ -134,7 +106,6 @@ export const readHours = (v: unknown): Result<Hours[]> => {
 
 export type PersonFields = { name: string; email: string; role: string; active: boolean };
 
-// A person on the team from JSON; on an update only the fields sent change.
 export const readPerson = (b: Body, base: PersonFields | undefined): Result<PersonFields> => {
   const pick = <K extends keyof PersonFields>(k: K, fallback: PersonFields[K]) => (has(b, k) ? b[k] : (base?.[k] ?? fallback));
   const name = str(pick("name", ""));
@@ -148,7 +119,6 @@ export const readPerson = (b: Body, base: PersonFields | undefined): Result<Pers
   return ok({ name, email, role, active });
 };
 
-// Whole days off, start_date to end_date inclusive, in the business's time zone.
 export const readTimeOff = (b: Body): Result<{ from: LocalDate; to: LocalDate; note: string }> => {
   const from = b.start_date;
   const to = b.end_date ?? b.start_date;
@@ -159,8 +129,6 @@ export const readTimeOff = (b: Body): Result<{ from: LocalDate; to: LocalDate; n
 
 export type NewBooking = { service: string; staffId: number; start: number; details: Details };
 
-// A booking from JSON: {service, start_time, invitee: {name, email, phone?}, notes?, staff_id?}.
-// The invitee's details are read by the same rules as the booking page's form.
 export const readNewBooking = (b: Body): Result<NewBooking> => {
   const service = typeof b.service === "number" ? String(b.service) : str(b.service);
   if (!service) return invalid("SERVICE_REQUIRED", "service is needed: its id or slug.", "GET /api/v1/services lists them.");
@@ -175,7 +143,6 @@ export const readNewBooking = (b: Body): Result<NewBooking> => {
   return ok({ service, staffId, start, details });
 };
 
-// A new time for a booking: {start_time, staff_id?}; without staff_id it keeps its person.
 export const readReschedule = (b: Body): Result<{ staffId: number; start: number }> => {
   const start = readInstant(b.start_time);
   if (start === undefined) return invalid("START_TIME_INVALID", "start_time must be a date and time with its zone.", "Pick one from GET /api/v1/availability and send its start_time.");
@@ -183,8 +150,6 @@ export const readReschedule = (b: Body): Result<{ staffId: number; start: number
   if (b.staff_id !== undefined && b.staff_id !== null && !staffId) return invalid("STAFF_INVALID", "staff_id must be a person's id, or left out to keep the same person.", "GET /api/v1/staff lists each person's id.");
   return ok({ staffId, start });
 };
-
-// ---- Shapes ----
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
@@ -201,7 +166,6 @@ export const bookingJson = (b: BookingView, base: string) => ({
   created_at: iso(b.created_at),
   cancellation: b.status === "cancelled" ? { canceled_by: b.cancelled_by, canceled_at: iso(b.cancelled_at) } : null,
   reminder_sent_at: iso(b.reminder_sent_at),
-  // The customer's own page, where they see, move or cancel it.
   manage_url: `${base}/b/${b.token}`,
 });
 

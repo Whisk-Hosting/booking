@@ -1,6 +1,3 @@
-// The booking page anyone can open: services, the picker, the details form, and each booking's
-// private page where the customer sees, moves or cancels it. Public POSTs are under
-// routes.challenge in whisk.yaml, so bots have to do work before they can book.
 import type { Context, Hono } from "hono";
 import { book, candidates, cancel, move } from "../booking.js";
 import { calendar } from "../ics.js";
@@ -21,13 +18,10 @@ const forService = (sv: Service, people: Awaited<ReturnType<typeof store.staff>>
 export const publicRoutes = (app: Hono) => {
   app.get("/", async (c) => {
     const [s, services, people] = await Promise.all([store.settings(), store.services(), store.staff()]);
-    // The edge answers repeat visits for a minute without waking the app (not in the demo,
-    // whose bar differs per visitor).
     if (!isDemo()) c.header("Cache-Control", "public, max-age=60");
     return renderPublic(c, s.business_name, home(s, services, people));
   });
 
-  // The picker. Every choice is in the address, so it can be shared and the back button works.
   app.get("/book/:slug", async (c) => {
     const sv = await store.serviceBySlug(c.req.param("slug"));
     if (!sv) return notFound(c);
@@ -79,7 +73,6 @@ export const publicRoutes = (app: Hono) => {
     return c.redirect(withQuery(`/b/${done.booking.token}`, { new: 1, tz: c.req.query("tz") }), 303);
   });
 
-  // The customer's own page for a booking, found only by its unguessable link.
   app.get("/b/:token", async (c) => {
     const b = await store.bookingByToken(c.req.param("token"));
     if (!b) return notFound(c);
@@ -155,7 +148,6 @@ export const publicRoutes = (app: Hono) => {
     return c.redirect(withQuery(`/b/${b.token}`, { ok: "moved", tz: c.req.query("tz") }), 303);
   });
 
-  // A person's bookings as a calendar to subscribe to, at an address only they are given.
   app.get("/feeds/:file", async (c) => {
     const m = /^([A-Za-z0-9_-]{20,64})\.ics$/.exec(c.req.param("file"));
     const person = m ? await store.staffByFeed(m[1]) : undefined;

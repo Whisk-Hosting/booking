@@ -42,7 +42,6 @@ test("busy times from a calendar address, case by case", () => {
 });
 
 test("a weekly repeat keeps its local time across daylight saving", () => {
-  // The United States moved its clocks back on 1 November 2026.
   const text = ical("DTSTART;TZID=America/New_York:20261026T090000\r\nDTEND;TZID=America/New_York:20261026T093000\r\nRRULE:FREQ=WEEKLY;COUNT=3");
   assert.deepEqual(busyTimes(text, NY, from, instantOf("2026-11-16", 0, NY)).map(label), ["2026-10-26 9:00 am–9:30 am", "2026-11-02 9:00 am–9:30 am", "2026-11-09 9:00 am–9:30 am"]);
 });

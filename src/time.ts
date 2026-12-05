@@ -1,7 +1,4 @@
-// Time zones without a library. Instants are epoch milliseconds; a business's hours are wall
-// times in its own zone.
-
-export type LocalDate = string; // "2026-10-09"
+export type LocalDate = string;
 
 export type Parts = { y: number; m: number; d: number; weekday: number; minutes: number };
 
@@ -28,24 +25,19 @@ export const isZone = (tz: string) => {
   }
 };
 
-// The wall-clock date, weekday and minute of the day at an instant in a zone.
 export const partsAt = (at: number, tz: string): Parts => {
   const p = Object.fromEntries(formatter(tz).formatToParts(new Date(at)).map((x) => [x.type, x.value]));
   return { y: Number(p.year), m: Number(p.month), d: Number(p.day), weekday: WEEKDAYS[p.weekday], minutes: Number(p.hour) * 60 + Number(p.minute) };
 };
 
-// How far a zone is ahead of UTC at an instant, in milliseconds.
 const offsetAt = (at: number, tz: string) => {
   const p = partsAt(at, tz);
   return Date.UTC(p.y, p.m - 1, p.d, 0, p.minutes) - Math.floor(at / MIN) * MIN;
 };
 
-// The instant a wall time happens in a zone. A time skipped by daylight saving moves forward
-// by the gap; a time that happens twice takes the first.
 export const instantOf = (date: LocalDate, minutes: number, tz: string): number => {
   const [y, m, d] = date.split("-").map(Number);
   const guess = Date.UTC(y, m - 1, d, 0, minutes);
-  // The zone's offsets a day either side cover both sides of any daylight saving change.
   const offsets = [...new Set([offsetAt(guess - DAY, tz), offsetAt(guess, tz), offsetAt(guess + DAY, tz)])];
   const exact = offsets.map((o) => guess - o).filter((t) => offsetAt(t, tz) === guess - t).sort((a, b) => a - b);
   return exact.length ? exact[0] : guess - Math.min(...offsets);
@@ -57,7 +49,6 @@ export const localDate = (at: number, tz: string): LocalDate => dateOf(partsAt(a
 
 export const isDate = (s: unknown): s is LocalDate => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
-// Calendar arithmetic on dates alone, independent of any zone.
 export const addDays = (date: LocalDate, n: number): LocalDate => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export const weekdayOf = (date: LocalDate) => new Date(`${date}T00:00:00Z`).getUTCDay();
 export const daysBetween = (from: LocalDate, to: LocalDate) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
@@ -75,7 +66,6 @@ export const daysInMonth = (month: string) => {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
 
-// The weeks of a month for a calendar grid starting on Sunday; null fills the gaps.
 export const monthGrid = (month: string): (LocalDate | null)[][] => {
   const first = firstOfMonth(month);
   const lead = weekdayOf(first);
@@ -84,7 +74,6 @@ export const monthGrid = (month: string): (LocalDate | null)[][] => {
   return Array.from({ length: padded.length / 7 }, (_, i) => padded.slice(i * 7, i * 7 + 7));
 };
 
-// Display. en-US gives "Fri, Oct 9"; times are "2:30 pm", lowercase.
 const display = (tz: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...opts });
 export const fmtTime = (at: number, tz: string) => display(tz, { hour: "numeric", minute: "2-digit", hour12: true }).format(at).replace(/\s?([ap])\.?m\.?/i, (_, ap: string) => ` ${ap.toLowerCase()}m`);
 export const fmtDay = (at: number, tz: string) => display(tz, { weekday: "long", day: "numeric", month: "long" }).format(at);
@@ -104,7 +93,6 @@ export const fmtDuration = (minutes: number) => {
   const m = minutes % 60;
   return h && m ? `${h} hr ${m} min` : h ? `${h} hr` : `${m} min`;
 };
-// "America/New_York" → "New York"; with the offset now, "New York (GMT-4)".
 export const zoneLabel = (tz: string, at = Date.now()) => {
   const city = tz.split("/").pop()!.replace(/_/g, " ");
   const off = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortOffset" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? "";

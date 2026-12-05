@@ -1,4 +1,3 @@
-// Small line icons, drawn on a 24px grid with currentColor so they follow the text.
 import { raw } from "hono/html";
 
 const svg = (d: string) =>

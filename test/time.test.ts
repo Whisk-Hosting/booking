@@ -6,12 +6,10 @@ const NY = "America/New_York";
 
 test("wall times in New York become the right instants, across daylight saving", () => {
   const cases: [string, number, string][] = [
-    ["2026-07-15", 9 * 60, "2026-07-15T13:00:00.000Z"], // EDT, -4
-    ["2026-12-15", 9 * 60, "2026-12-15T14:00:00.000Z"], // EST, -5
-    // 8 Mar 2026: 2:00 jumps to 3:00. 2:30 does not exist and moves on by the gap.
+    ["2026-07-15", 9 * 60, "2026-07-15T13:00:00.000Z"],
+    ["2026-12-15", 9 * 60, "2026-12-15T14:00:00.000Z"],
     ["2026-03-08", 2 * 60 + 30, "2026-03-08T07:30:00.000Z"],
     ["2026-03-08", 3 * 60 + 30, "2026-03-08T07:30:00.000Z"],
-    // 1 Nov 2026: 2:00 goes back to 1:00. 1:30 happens twice; the first is taken.
     ["2026-11-01", 1 * 60 + 30, "2026-11-01T05:30:00.000Z"],
     ["2026-11-01", 0, "2026-11-01T04:00:00.000Z"],
   ];

@@ -1,5 +1,3 @@
-// What the time picker shows, for any of its uses: booking, a customer moving their booking, and
-// staff booking or moving for someone.
 import { findSlots, rulesFor, type Actor } from "../booking.js";
 import type { Service, Settings } from "../model.js";
 import { bookable, byDate, planningRange, type Slot } from "../slots.js";
@@ -20,7 +18,6 @@ export const pickerState = async (o: { s: Settings; sv: Service; staffId: number
     const all = byDate(await findSlots(o.sv, o.staffId, o.s, o.actor, a, b, o.except), o.tz);
     return new Map([...all].filter(([d]) => d >= from && d <= to));
   };
-  // With no month asked for, open on the month of the first free time.
   const month =
     o.month && o.month >= monthOf(today) && o.month <= monthOf(last)
       ? o.month

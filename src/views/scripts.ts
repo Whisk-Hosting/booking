@@ -1,5 +1,3 @@
-// The little JavaScript the app needs, served at /assets/app.js. Every page is rendered on the
-// server; this makes the picker quicker and solves the bot challenge on public forms.
 export const js = String.raw`
 (() => {
   const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

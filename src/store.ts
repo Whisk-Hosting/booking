@@ -1,5 +1,3 @@
-// Reading and writing rows. Each function is one small query; decisions live in model.ts and
-// slots.ts. Functions that must run inside a transaction take it as their first argument.
 import { createHash, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { sql, type Sql } from "./db.js";
@@ -8,8 +6,6 @@ import type { Hours, Interval, Person } from "./slots.js";
 
 export const token = (bytes = 18) => randomBytes(bytes).toString("base64url");
 
-// ---- Settings ----
-
 const settingCols = sql`business_name, tagline, accent, timezone, currency, min_notice_minutes, window_days, step_minutes,
   cancel_cutoff_minutes, reminder_minutes, email_from, reply_to`;
 
@@ -17,8 +13,6 @@ export const settings = async (db: Sql = sql): Promise<Settings> => (await db<Se
 
 export const saveSettings = (s: Settings) =>
   sql`update settings set ${sql(s, "business_name", "tagline", "accent", "timezone", "currency", "min_notice_minutes", "window_days", "step_minutes", "cancel_cutoff_minutes", "reminder_minutes", "email_from", "reply_to")} where id = 1`;
-
-// ---- Services ----
 
 const serviceCols = sql`s.id, s.slug, s.name, s.description, s.duration, s.buffer_after, s.price_cents, s.location, s.active, s.position,
   coalesce((select array_agg(ss.staff_id order by ss.staff_id) from service_staff ss join staff st on st.id = ss.staff_id where ss.service_id = s.id and st.active), '{}') as staff_ids`;
@@ -67,15 +61,12 @@ export const moveService = (id: number, dir: -1 | 1) =>
     await Promise.all(order.map((sid, k) => tx`update services set position = ${k + 1} where id = ${sid}`));
   });
 
-// A service with bookings is hidden rather than deleted, so its history stays.
 export const deleteService = async (id: number) => {
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from bookings where service_id = ${id}`;
   if (n) await sql`update services set active = false where id = ${id}`;
   else await sql`delete from services where id = ${id}`;
   return n ? "hidden" : "deleted";
 };
-
-// ---- Staff ----
 
 const staffCols = sql`id, name, email, role, active, feed_token, busy_url, busy_error, busy_checked_at`;
 
@@ -93,7 +84,6 @@ export const createStaff = async (s: StaffInput) =>
       values (${s.name}, ${s.email}, ${s.role}, ${s.active}, ${s.busy_url}, ${token(24)}, (select coalesce(max(position), 0) + 1 from staff)) returning id`
   )[0].id;
 
-// A new calendar address clears what was read from the old one.
 export const updateStaff = (id: number, s: StaffInput) =>
   sql`update staff set name = ${s.name}, email = ${s.email}, role = ${s.role}, active = ${s.active},
     busy = case when busy_url = ${s.busy_url} then busy else '[]' end,
@@ -129,11 +119,6 @@ export const saveBusy = (id: number, busy: readonly Interval[], error: string) =
     ? sql`update staff set busy_error = ${error}, busy_checked_at = now() where id = ${id}`
     : sql`update staff set busy = ${sql.json(busy as unknown as postgres.JSONValue)}, busy_error = '', busy_checked_at = now() where id = ${id}`;
 
-// ---- What the planner needs ----
-
-// Everyone's hours and everything that blocks them between two instants: confirmed bookings
-// with the buffer after each, time off, and busy times from their own calendar. `except` leaves
-// one booking out, for moving it.
 export const people = async (db: Sql, staffIds: readonly number[], from: Date, to: Date, except = 0): Promise<Person[]> => {
   const ids = staffIds as number[];
   const [hrs, booked, off, busy] = await Promise.all([
@@ -155,8 +140,6 @@ export const people = async (db: Sql, staffIds: readonly number[], from: Date, t
     ],
   }));
 };
-
-// ---- Bookings ----
 
 const viewCols = sql`b.id, b.token, b.service_id, b.staff_id, b.starts_at, b.ends_at, b.status, b.customer_name, b.customer_email,
   b.customer_phone, b.notes, b.created_at, b.cancelled_at, b.cancelled_by, b.reminder_sent_at,
@@ -188,8 +171,6 @@ export const loadThatDay = async (db: Sql, staffIds: readonly number[], from: Da
     ).map((r) => [r.staff_id, r.n]),
   );
 
-// Locks the people a booking could go to, so two bookings for the same time wait for each other
-// and the second sees the first.
 export const lockStaff = (db: Sql, staffIds: readonly number[]) => db`select id from staff where id = any(${staffIds as number[]}) order by id for update`;
 
 export type NewBooking = Pick<Booking, "service_id" | "staff_id" | "starts_at" | "ends_at" | "customer_name" | "customer_email" | "customer_phone" | "notes"> & { created_by: string };
@@ -211,7 +192,6 @@ export const remindersToSend = (until: Date) =>
   sql<BookingView[]>`select ${viewCols} from ${viewFrom}
     where b.status = 'confirmed' and b.reminder_sent_at is null and b.starts_at > now() and b.starts_at <= ${until} order by b.starts_at limit 500`;
 
-// Marks it first, so a retried run never reminds twice; answers false when another run did.
 export const markReminded = async (id: number) => (await sql`update bookings set reminder_sent_at = now() where id = ${id} and reminder_sent_at is null`).count === 1;
 
 export const feedBookings = (staffId: number) =>
@@ -226,8 +206,6 @@ export const counts = async (from: Date, to: Date) =>
       count(*) filter (where created_at > now() - interval '7 days')::int as week
       from bookings where status = 'confirmed'`
   )[0];
-
-// ---- Email ----
 
 export type EmailRow = { id: number; booking_id: number | null; kind: string; to_address: string; subject: string; html: string; body_text: string; status: string; error: string; created_at: Date };
 
@@ -249,7 +227,6 @@ export const recentEmails = (limit = 30) =>
 export const emailsFor = (bookingId: number) =>
   sql<EmailRow[]>`select id, booking_id, kind, to_address, subject, '' as html, '' as body_text, status, error, created_at from emails where booking_id = ${bookingId} order by created_at`;
 
-// How many confirmed bookings start on each of the business's dates in a range.
 export const perDay = async (from: Date, to: Date, tz: string, staffId: number) =>
   new Map(
     (
@@ -258,11 +235,8 @@ export const perDay = async (from: Date, to: Date, tz: string, staffId: number) 
     ).map((r) => [r.day, r.n]),
   );
 
-// ---- Bookings for the API: filtered, oldest start first, one page at a time ----
-
 export type BookingFilter = { from?: Date; to?: Date; status?: Booking["status"]; staffId?: number; email?: string; limit: number; offset: number };
 
-// One row more than the page, so the caller knows whether another page follows.
 export const bookingsPage = (f: BookingFilter) =>
   sql<BookingView[]>`select ${viewCols} from ${viewFrom}
     where true
@@ -272,8 +246,6 @@ export const bookingsPage = (f: BookingFilter) =>
       ${f.staffId ? sql`and b.staff_id = ${f.staffId}` : sql``}
       ${f.email ? sql`and lower(b.customer_email) = ${f.email.toLowerCase()}` : sql``}
     order by b.starts_at, b.id limit ${f.limit + 1} offset ${f.offset}`;
-
-// ---- Customers: everyone who has booked, by email address ----
 
 export type Customer = { email: string; name: string; phone: string; bookings: number; upcoming: number; first_booking_at: Date; last_booking_at: Date };
 
@@ -294,13 +266,10 @@ export const customers = (q: string, limit: number, offset: number) => {
 export const customerByEmail = async (email: string): Promise<Customer | undefined> =>
   (await sql<Customer[]>`select ${customerCols} from bookings where lower(customer_email) = ${email.toLowerCase()} group by 1`)[0];
 
-// ---- API keys ----
-
 export type ApiKey = { id: number; label: string; prefix: string; created_by: string; created_at: Date; last_used_at: Date | null };
 
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
-// createKey makes a key and keeps only its hash; the caller shows the key once.
 export const createKey = async (label: string, by: string): Promise<string> => {
   const key = `${KEY_PREFIX}${randomBytes(24).toString("base64url")}`;
   await sql`insert into api_keys (label, prefix, hash, created_by) values (${label}, ${key.slice(0, 10)}, ${hashKey(key)}, ${by})`;

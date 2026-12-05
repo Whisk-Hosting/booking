@@ -1,7 +1,3 @@
-// Calendar files, both ways:
-// - out: an .ics for one booking, a feed of a person's bookings, and "add to calendar" links;
-// - in: the busy times in a calendar's private iCal address (Google, Outlook, Apple), with the
-//   common repeat rules expanded, so a booking never lands on something already on the calendar.
 import type { Interval } from "./slots.js";
 import { instantOf, isZone } from "./time.js";
 
@@ -18,10 +14,8 @@ export type CalEvent = {
 
 const stamp = (at: number) => new Date(at).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-// Text values escape \ ; , and line breaks (RFC 5545 §3.3.11).
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
-// Lines longer than 75 octets fold onto continuation lines starting with a space.
 const fold = (line: string): string => {
   const bytes = Buffer.from(line);
   if (bytes.length <= 75) return line;
@@ -72,11 +66,8 @@ export const googleLink = (e: CalEvent) =>
 export const outlookLink = (e: CalEvent) =>
   `https://outlook.live.com/calendar/0/action/compose?${new URLSearchParams({ rru: "addevent", subject: e.title, startdt: new Date(e.start).toISOString(), enddt: new Date(e.end).toISOString(), body: e.description ?? "", location: e.location ?? "" })}`;
 
-// ---- Reading busy times ----
-
 type Prop = { name: string; params: Record<string, string>; value: string };
 
-// Unfolds continuation lines, then splits NAME;PARAM=x:value.
 export const props = (text: string): Prop[] =>
   text
     .replace(/\r?\n[ \t]/g, "")
@@ -92,8 +83,6 @@ export const props = (text: string): Prop[] =>
       };
     });
 
-// Outlook names zones the Windows way. The common ones map to their IANA names; anything else
-// falls back to the business's own zone.
 const WINDOWS: Record<string, string> = {
   "New Zealand Standard Time": "Pacific/Auckland",
   "AUS Eastern Standard Time": "Australia/Sydney",
@@ -116,7 +105,6 @@ const zoneFor = (tzid: string | undefined, fallback: string) => {
   return isZone(z) ? z : fallback;
 };
 
-// A DATE-TIME (UTC with Z, or a wall time in TZID) or a DATE (an all-day event) as an instant.
 export const when = (p: Prop | undefined, fallbackTz: string): { at: number; allDay: boolean } | undefined => {
   if (!p) return undefined;
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(p.value.trim());
@@ -141,7 +129,6 @@ const DAYS: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5,
 export const parseRule = (v: string, tz: string): Rule | undefined => {
   const kv = Object.fromEntries(v.split(";").map((p) => p.split("=") as [string, string]));
   if (!["DAILY", "WEEKLY", "MONTHLY"].includes(kv.FREQ)) return undefined;
-  // Rules that pick days by position ("the second Tuesday") are skipped rather than guessed.
   if (kv.BYSETPOS || kv.BYMONTHDAY || kv.BYYEARDAY || /\d/.test(kv.BYDAY ?? "")) return undefined;
   return {
     freq: kv.FREQ as Rule["freq"],
@@ -152,8 +139,6 @@ export const parseRule = (v: string, tz: string): Rule | undefined => {
   };
 };
 
-// Each start of a repeating event up to `horizon`, in the event's own zone so a weekly 9 am
-// meeting stays at 9 am across daylight saving. At most 1,000 per event.
 export const occurrences = (start: number, rule: Rule, tz: string, horizon: number): number[] => {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const p = Object.fromEntries(fmt.formatToParts(start).map((x) => [x.type, x.value]));
@@ -168,7 +153,6 @@ export const occurrences = (start: number, rule: Rule, tz: string, horizon: numb
     const iso = d.toISOString().slice(0, 10);
     const at = instantOf(iso, minutes, tz);
     if (at > end) break;
-    // Weeks count from the Monday on or before the first date (WKST=MO).
     const weeks = Math.floor((i + ((new Date(`${date0}T00:00:00Z`).getUTCDay() + 6) % 7)) / 7);
     const keep =
       rule.freq === "DAILY"
@@ -181,13 +165,10 @@ export const occurrences = (start: number, rule: Rule, tz: string, horizon: numb
   return out;
 };
 
-// Busy intervals from an iCal file that overlap [from, to]. Free ("transparent") and canceled
-// events are left out, and so is anything the file marks as an exception.
 export const busyTimes = (text: string, fallbackTz: string, from: number, to: number): Interval[] => {
   const blocks = text.split(/BEGIN:VEVENT/).slice(1).map((b) => props(b.split(/END:VEVENT/)[0]));
   const get = (ps: Prop[], name: string) => ps.find((p) => p.name === name);
   const all = (ps: Prop[], name: string) => ps.filter((p) => p.name === name);
-  // A changed or moved occurrence comes as its own event with RECURRENCE-ID; the series skips it.
   const moved = new Set(blocks.map((ps) => get(ps, "RECURRENCE-ID")).filter(Boolean).map((p) => when(p, fallbackTz)?.at));
   return blocks.flatMap((ps) => {
     if (get(ps, "TRANSP")?.value.trim() === "TRANSPARENT" || get(ps, "STATUS")?.value.trim() === "CANCELLED") return [];

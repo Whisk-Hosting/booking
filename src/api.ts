@@ -1,7 +1,3 @@
-// /api/v1: the business's bookings for other systems and AI agents, everything the staff side
-// does. An admin makes keys under Settings; each call sends one (see api-rules.ts keyFrom).
-// Errors are {"error": {code, message, fix}}. Booking, moving and canceling go through the same
-// functions as the pages, so the same rules hold and the same emails go out.
 import { Hono, type Context } from "hono";
 import { book, cancel, findSlots, move, type Actor } from "./booking.js";
 import { checkUrl } from "./busy.js";
@@ -40,7 +36,6 @@ const failWith = (c: Context, status: Problem["status"], code: string, message: 
 
 const WHERE_KEYS = "An admin makes keys under Settings > API keys.";
 
-// The endpoint list is open, so an agent can find its way before it has a key.
 const endpoints = [
   "GET /api/v1/services?include_hidden=true",
   "POST /api/v1/services {name, duration, description?, buffer_after?, price_cents?, location?, active?, staff_ids?}",
@@ -86,22 +81,18 @@ api.use("*", async (c, next) => {
 
 const actor = (c: Context<Env>): Actor => ({ kind: "staff", name: `API key "${c.get("key").label}"` });
 
-// The JSON body, or undefined when it isn't a JSON object.
 const body = async (c: Context): Promise<Body | undefined> => {
   const b = await c.req.json().catch(() => undefined);
   return b && typeof b === "object" && !Array.isArray(b) ? (b as Body) : undefined;
 };
 const badBody = (c: Context) => failWith(c, 400, "BODY_INVALID", "The body is not a JSON object.", "Send Content-Type: application/json and a JSON object.");
 
-// A service by its id or its slug, hidden ones included, as on the staff side.
 const serviceFrom = async (ref: string): Promise<Service | undefined> => (idOf(ref) ? store.serviceById(idOf(ref)) : store.serviceBySlug(ref, true));
 const noService = (c: Context) => failWith(c, 404, "SERVICE_NOT_FOUND", "No service has that id or slug.", "GET /api/v1/services lists them.");
 const noStaff = (c: Context) => failWith(c, 404, "STAFF_NOT_FOUND", "No one on the team has that id.", "GET /api/v1/staff lists them.");
 const noBooking = (c: Context) => failWith(c, 404, "BOOKING_NOT_FOUND", "No booking has that id.", "GET /api/v1/bookings lists them.");
 const taken = (c: Context) => failWith(c, 409, "SLOT_TAKEN", "That time is not free, or has just gone.", "GET /api/v1/availability for the service and pick another start_time.");
 const closed = (c: Context) => failWith(c, 409, "BOOKING_CLOSED", "This booking is canceled or already over, so it can't change.", "Make a new booking instead.");
-
-// ---- Services ----
 
 const activeStaffIds = async () => (await store.staff()).map((p) => p.id);
 
@@ -141,8 +132,6 @@ api.delete("/services/:ref", async (c) => {
   return c.json({ id: sv.id, result: await store.deleteService(sv.id) });
 });
 
-// ---- Staff ----
-
 const personJson = async (id: number) => {
   const p = (await store.staffById(id))!;
   const [hours, off] = await Promise.all([store.hours([id]), store.timeOff([id], new Date())]);
@@ -154,8 +143,6 @@ const personJson = async (id: number) => {
   };
 };
 
-// calendar_url: their own calendar's private iCal address, checked as on the Team page. The
-// demo keeps it as it was, as the Team page does.
 const calendarFrom = (b: Body, old: string): { url: string } | { error: string } => {
   if (!Object.hasOwn(b, "calendar_url") || isDemo()) return { url: old };
   if (typeof b.calendar_url !== "string" && b.calendar_url !== null) return { error: "calendar_url must be text, or null for none." };
@@ -213,7 +200,6 @@ api.post("/staff/:id/time_off", async (c) => {
   const r = readTimeOff(b);
   if (!r.ok) return fail(c, r.problem);
   const s = await store.settings();
-  // Whole days, from the start of the first to the end of the last, as on the Team page.
   await store.addTimeOff(p.id, new Date(instantOf(r.value.from, 0, s.timezone)), new Date(instantOf(addDays(r.value.to, 1), 0, s.timezone)), r.value.note);
   return c.json({ staff: await personJson(p.id) }, 201);
 });
@@ -224,8 +210,6 @@ api.delete("/staff/:id/time_off/:off", async (c) => {
   await store.deleteTimeOff(idOf(c.req.param("off")), p.id);
   return c.body(null, 204);
 });
-
-// ---- Availability ----
 
 api.get("/availability", async (c) => {
   const sv = await serviceFrom(c.req.query("service") ?? "");
@@ -244,8 +228,6 @@ api.get("/availability", async (c) => {
       .map((x) => ({ status: "available", start_time: new Date(x.start).toISOString(), end_time: new Date(x.end).toISOString(), staff_ids: x.people })),
   });
 });
-
-// ---- Bookings ----
 
 api.get("/bookings", async (c) => {
   const q = (k: string) => c.req.query(k);
@@ -303,8 +285,6 @@ api.post("/bookings/:id/cancel", async (c) => {
   const after = await cancel(bk, await store.settings(), `API key "${c.get("key").label}"`);
   return c.json({ booking: bookingJson(after, baseUrl()) });
 });
-
-// ---- Customers ----
 
 const customerJson = (x: store.Customer) => ({ ...x, first_booking_at: x.first_booking_at.toISOString(), last_booking_at: x.last_booking_at.toISOString() });
 

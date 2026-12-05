@@ -1,5 +1,3 @@
-// The staff side. The platform only lets the business's team reach these routes; the app then
-// keeps services, team and settings to admins (web.ts isAdmin).
 import type { Context, Hono, Next } from "hono";
 import { html } from "hono/html";
 import { book, cancel, move } from "../booking.js";
@@ -31,8 +29,6 @@ const DAYS_SHOWN = 7;
 export const staffRoutes = (app: Hono) => {
   for (const p of ["/schedule", "/schedule/*", "/services", "/services/*", "/team", "/team/*", "/settings", "/settings/*"]) app.use(p, staffOnly);
   for (const p of ["/services", "/services/*", "/team", "/team/*", "/settings", "/settings/*"]) app.use(p, adminOnly);
-
-  // ---- Schedule ----
 
   app.get("/schedule", async (c) => {
     const s = await store.settings();
@@ -163,8 +159,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect(`/schedule/${b.id}?ok=moved`, 303);
   });
 
-  // ---- Services ----
-
   app.get("/services", async (c) => {
     const [s, services, people] = await Promise.all([store.settings(), store.services(true), store.staff(true)]);
     return renderStaff(c, "Services", servicesPage(s, services, people, flash(c)), "services");
@@ -220,14 +214,11 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect(`/services?ok=${what}`, 303);
   });
 
-  // ---- Team ----
-
   app.get("/team", async (c) => {
     const people = await store.staff(true);
     return renderStaff(c, "Team", teamPage(people, await store.hours(people.map((p) => p.id)), flash(c)), "team");
   });
 
-  // Weekly hours arrive as start_<weekday> and end_<weekday>, one pair per shift.
   const readHours = (f: Record<string, unknown>): Hours[] =>
     [0, 1, 2, 3, 4, 5, 6].flatMap((d) => {
       const starts = ([] as unknown[]).concat(f[`start_${d}`] ?? []);
@@ -289,7 +280,6 @@ export const staffRoutes = (app: Hono) => {
     const from = dateParam(field(f, "from"));
     const to = dateParam(field(f, "to"));
     if (!from || !to || to < from) return personView(c, p.id, { error: "Pick the first and last day off.", status: 400 });
-    // Whole days, from the start of the first to the end of the last.
     await store.addTimeOff(p.id, new Date(instantOf(from, 0, s.timezone)), new Date(instantOf(addDays(to as LocalDate, 1), 0, s.timezone)), text(f.note, 120));
     return c.redirect(`/team/${p.id}?ok=saved`, 303);
   });
@@ -299,8 +289,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect(`/team/${idParam(c)}?ok=deleted`, 303);
   });
 
-  // ---- Settings ----
-
   const settingsView = async (c: Context, o: { newKey?: string; error?: string; status?: 200 | 400 } = {}) => {
     const [s, emails, keys] = await Promise.all([store.settings(), store.recentEmails(), store.apiKeys()]);
     return renderStaff(c, "Settings", settingsPage(s, emails, isDemo(), { keys, base: baseUrl(), newKey: o.newKey }, flash(c), o.error), "settings", o.status);
@@ -308,7 +296,6 @@ export const staffRoutes = (app: Hono) => {
 
   app.get("/settings", (c) => settingsView(c));
 
-  // API keys. The key itself is shown on this response only; nothing keeps it.
   app.post("/settings/api-keys", async (c) => {
     const label = text((await form(c)).label, 80);
     if (!label) return settingsView(c, { error: "Give the key a name, so you know what uses it.", status: 400 });

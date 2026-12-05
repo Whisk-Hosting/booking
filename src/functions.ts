@@ -1,4 +1,3 @@
-// The app's background functions. Step names match workflows/*.graph.yaml.
 import { demoFunctions } from "./demo.js";
 import { customerMail } from "./emails.js";
 import { baseUrl, email, sendNow } from "./mail.js";
@@ -8,7 +7,6 @@ import { inngest } from "./whisk.js";
 
 type Failure = { event: { data: { event: { data: Record<string, unknown> } } }; error: Error };
 
-// Sends one stored email. A refusal is retried; one that still fails shows as Failed.
 export const sendEmail = inngest.createFunction(
   {
     id: "send-email",
@@ -22,7 +20,6 @@ export const sendEmail = inngest.createFunction(
   async ({ event, step }) => step.run("send", () => sendNow(Number(event.data.email_id))),
 );
 
-// Every hour: a reminder to each customer whose booking starts within the reminder time.
 export const reminders = inngest.createFunction({ id: "reminders", triggers: [{ cron: "0 * * * *" }] }, async ({ step }) =>
   step.run("send-reminders", async () => {
     const s = await store.settings();

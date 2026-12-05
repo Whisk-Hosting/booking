@@ -20,7 +20,6 @@ if (process.env.SENTRY_DSN) {
 
 const app = new Hono();
 
-// Every request: one JSON log line with the request id.
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -39,7 +38,6 @@ app.get("/health", async (c) => {
 
 app.get("/assets/app.css", (c) => c.body(css, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=86400" }));
 app.get("/assets/app.js", (c) => c.body(js, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=86400" }));
-// The edge serves public/fonts itself (static in whisk.yaml); this covers a laptop.
 app.get("/assets/fonts/:file", async (c) => {
   const file = c.req.param("file");
   if (!/^[a-z0-9-]+\.woff2$/.test(file)) return c.notFound();
@@ -47,12 +45,10 @@ app.get("/assets/fonts/:file", async (c) => {
   return font ? c.body(new Uint8Array(font), 200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" }) : c.notFound();
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
 demoRoutes(app);
-// The API answers JSON and checks its own keys (routes.public has /api/**).
 app.route("/api/v1", api);
 publicRoutes(app);
 staffRoutes(app);
@@ -76,7 +72,6 @@ app.onError(async (err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

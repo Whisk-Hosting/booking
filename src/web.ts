@@ -1,5 +1,3 @@
-// What every page route shares: rendering inside the layout, who is asking, and reading form
-// fields and query values safely.
 import type { Context } from "hono";
 import { demoBar, viewer } from "./demo.js";
 import { isZone, type LocalDate, isDate } from "./time.js";
@@ -7,8 +5,6 @@ import * as store from "./store.js";
 import { layout, message, type Html, type StaffNav } from "./views/layout.js";
 import type { Identity } from "./whisk.js";
 
-// Staff are the business's team. Owners, admins and developers, and anyone in the
-// booking-admins group, also look after services, the team and settings.
 export const isStaff = (id: Identity) => id.audience === "team";
 export const isAdmin = (id: Identity) => isStaff(id) && (id.roles.some((r) => ["owner", "admin", "developer"].includes(r)) || id.groups.includes("booking-admins"));
 export const actorName = (id: Identity) => id.name?.trim() || id.email || "Staff";
@@ -30,7 +26,6 @@ export const notFound = (c: Context, staff = false) => {
   return staff ? renderStaff(c, "Not found", body, undefined, 404) : renderPublic(c, "Not found", body, 404);
 };
 
-// Messages shown after a redirect, by key, so no text travels in the address.
 const flashes: Record<string, string> = {
   saved: "Saved.",
   created: "Added.",
@@ -63,7 +58,6 @@ export const monthParam = (v: string | undefined) => (v && /^\d{4}-(0[1-9]|1[0-2
 export const form = async (c: Context) => (await c.req.parseBody()) as Record<string, string | File>;
 export const field = (f: Record<string, unknown>, name: string) => (typeof f[name] === "string" ? (f[name] as string) : "");
 
-// The query string for a page with some values changed; empty values drop out.
 export const withQuery = (path: string, q: Record<string, string | number | undefined | null>) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== 0).map(([k, v]) => [k, String(v)]));
   return p.size ? `${path}?${p}` : path;

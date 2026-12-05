@@ -1,5 +1,3 @@
-// The public booking pages: the list of services, the time picker, the details form and the
-// booking's own page. Views are such that they take what to show and return HTML.
 import { html, raw } from "hono/html";
 import { eventOf } from "../emails.js";
 import { googleLink, outlookLink } from "../ics.js";
@@ -42,7 +40,6 @@ export const steps = (at: Step, links: Partial<Record<Step, string>> = {}) => {
   })}</ol>`;
 };
 
-// What stays in view on every step: the business, the service, and once chosen, the time.
 export const summary = (s: Settings, sv: Service, extra: { when?: string; staffName?: string; kicker?: string } = {}) => html`<section class="summary">
   <span class="kicker">${extra.kicker ?? s.business_name}</span>
   <h1>${sv.name}</h1>
@@ -69,11 +66,8 @@ export type Picker = {
   slots: readonly Slot[];
   prev: string | null;
   next: string | null;
-  // Address of this page with other choices.
   href: (q: { month?: string; date?: string; staff?: number }) => string;
-  // Where Next goes for a slot.
   pick: (slot: Slot) => string;
-  // Hide the person chooser (moving a booking keeps its person).
   fixedPerson?: string;
   kicker?: string;
 };

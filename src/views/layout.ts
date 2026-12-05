@@ -11,9 +11,7 @@ export type Page = {
   s: Settings;
   title: string;
   body: Html;
-  // The staff header and its current page; absent on the public booking pages.
   staff?: { nav?: StaffNav; admin: boolean; email: string };
-  // Anything demo mode adds (the Look around bar).
   extra?: Html;
 };
 
