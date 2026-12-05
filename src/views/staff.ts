@@ -1,4 +1,4 @@
-// The staff side: the schedule, one booking, services, the team and settings. Pure views.
+// The staff side: the schedule, one booking, services, the team and settings. Views.
 import { html, raw } from "hono/html";
 import { WEEK, WEEKDAY_NAMES, money, type BookingView, type Service, type Settings, type Staff } from "../model.js";
 import type { Hours } from "../slots.js";

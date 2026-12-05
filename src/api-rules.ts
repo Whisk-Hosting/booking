@@ -1,8 +1,8 @@
-// The API's decisions, pure: reading keys out of a request, reading and checking JSON bodies and
-// query values, and shaping rows as JSON. test/api.test.ts covers them. The routes in api.ts are
-// the imperative shell around these and the same store and booking functions the pages use.
-// Field names follow Calendly's API where it has one (start_time, end_time, invitee, status
-// "active" or "canceled").
+// The API's decisions: reading keys out of a request, reading and checking JSON bodies and query
+// values, and shaping rows as JSON. test/api.test.ts covers them. The routes in api.ts are the
+// imperative shell around these and the same store and booking functions the pages use. Field names
+// follow Calendly's API where it has one (start_time, end_time, invitee, status "active" or
+// "canceled").
 import { isEmail, KEY_PREFIX, readDetails, SERVICE_LIMITS, type BookingView, type Details, type Service, type Staff } from "./model.js";
 import type { Hours } from "./slots.js";
 import { fmtClock, isDate, parseClock, type LocalDate } from "./time.js";

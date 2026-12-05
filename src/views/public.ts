@@ -1,5 +1,5 @@
 // The public booking pages: the list of services, the time picker, the details form and the
-// booking's own page. Views are pure: they take what to show and return HTML.
+// booking's own page. Views are such that they take what to show and return HTML.
 import { html, raw } from "hono/html";
 import { eventOf } from "../emails.js";
 import { googleLink, outlookLink } from "../ics.js";

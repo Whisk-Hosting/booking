@@ -1,6 +1,6 @@
-// The availability planner: which start times are free for a service, and with whom. Pure, so
-// every rule is table-tested (test/slots.test.ts). Booking runs the same planner again inside
-// the transaction that saves the booking, so the page and the save can never disagree.
+// The availability planner: which start times are free for a service, and with whom. Booking runs
+// the same planner again inside the transaction that saves the booking, so the page and the save
+// can never disagree.
 import { addDays, datesFrom, daysBetween, instantOf, localDate, weekdayOf, type LocalDate } from "./time.js";
 
 export type Interval = { start: number; end: number };

@@ -1,4 +1,4 @@
-// Calendar files, both ways, all pure:
+// Calendar files, both ways:
 // - out: an .ics for one booking, a feed of a person's bookings, and "add to calendar" links;
 // - in: the busy times in a calendar's private iCal address (Google, Outlook, Apple), with the
 //   common repeat rules expanded, so a booking never lands on something already on the calendar.

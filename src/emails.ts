@@ -1,4 +1,4 @@
-// Every email the app sends, as pure functions from the booking to {subject, html, text}.
+// Every email the app sends, as functions from the booking to {subject, html, text}.
 import { googleLink, outlookLink, type CalEvent } from "./ics.js";
 import { isColour, type BookingView, type Settings } from "./model.js";
 import { fmtDuration, fmtWhen, localDate, zoneLabel } from "./time.js";

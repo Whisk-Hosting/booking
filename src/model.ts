@@ -1,5 +1,4 @@
-// The business's data as the app sees it, and the rules that decide things about it. Pure;
-// test/model.test.ts covers the rules.
+// The business's data as the app sees it, and the rules that decide things about it.
 
 export type Settings = {
   business_name: string;

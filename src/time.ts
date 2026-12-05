@@ -1,5 +1,5 @@
 // Time zones without a library. Instants are epoch milliseconds; a business's hours are wall
-// times in its own zone. Every function here is pure.
+// times in its own zone.
 
 export type LocalDate = string; // "2026-10-09"
 
